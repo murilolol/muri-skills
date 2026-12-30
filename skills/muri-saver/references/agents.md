@@ -5,14 +5,25 @@ availability change; don't copy one provider's names into another's.
 
 | Host | Global instructions | Native questions | Limits and continuity |
 |---|---|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` + project `CLAUDE.md` | `AskUserQuestion` when exposed | Status line / usage script can be cached; `/compact`, `/clear` |
+| Claude Code | `~/.claude/CLAUDE.md` + project `CLAUDE.md` | `AskUserQuestion` when exposed | `/usage`; **[kit]** status line and usage script can be cached; `/compact`, `/clear` |
 | Codex | `~/.codex/AGENTS.md` + project instructions | the host's question tool, respecting its mode | account-limit tool when exposed; new chat at a checkpoint |
 | Antigravity | `~/.gemini/GEMINI.md` | the host's question tool | host usage view; no SessionEnd event |
 
 Suggest a cheaper supported model for simple work; the user or host selects
 it. Don't invent model aliases, tool parameters or automatic switching.
 
-## What runs in the background (don't redo it by hand)
+Claude Code also reads `AGENTS.md` when there is no `CLAUDE.md` in the
+folder or above it, so a copy of the global rules can load twice; see
+[settings](settings.md).
+
+In Claude Code, a subagent without an explicit model may inherit the main
+conversation's model: pass the model on the call or set `model` (and `effort`)
+in the agent definition.
+
+## [kit] What runs in the background (don't redo it by hand)
+
+Everything below needs the full
+[muri-saver kit](https://github.com/murilolol/muri-saver).
 
 - **Vault (live note v2)**: the Stop hook writes a local dump of every session
   (no model, instant). For substantial sessions a detached worker writes an
@@ -33,9 +44,9 @@ it. Don't invent model aliases, tool parameters or automatic switching.
   `MURI_DELEGATE=1`, `MURI_SAVER_OBSIDIAN_GEN=1` and `MURI_AIM_NOCAPTURE=1`, so
   they never become vault notes or ai-memory sessions.
 
-## Setup and repair
+## [kit] Setup and repair
 
-Installation, diagnosis and import are deterministic commands:
+From a checkout of the kit, installation, diagnosis and import are deterministic commands:
 `node bin/install.mjs --dry-run`, `node bin/doctor.mjs`,
 `node bin/ingest-sessions.mjs --all --dry-run`. Respect a configured
 vault/timezone; public installs can omit Obsidian. Preserve the user's hooks,

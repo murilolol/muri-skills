@@ -1,10 +1,19 @@
 # Observe before claiming savings
 
-In a repository checkout, run `node bin/cli.mjs audit --instructions-only`
-for instruction sizes or `node bin/cli.mjs audit --agent claude --limit 3`
-for recent transcripts. `--file <path> --json` inspects one JSONL source.
-The standalone marketplace package also provides `node scripts/audit.mjs`.
-If these scripts are absent, ask for observed usage rather than inventing it.
+## Configuration diagnosis
+
+`node <this skill's folder>/scripts/checkup.mjs` reads the configuration and
+reports what weighs on each session. It is read-only; `--home DIR` points it at
+another home folder and `--json` gives machine-readable output. It covers
+most of [settings](settings.md), plus hooks pointing to a missing file.
+
+## [kit] Transcript audit
+
+In a checkout of the [muri-saver kit](https://github.com/murilolol/muri-saver),
+run `node bin/cli.mjs audit --instructions-only` for instruction sizes or
+`node bin/cli.mjs audit --agent claude --limit 3` for recent transcripts.
+`--file <path> --json` inspects one JSONL source. Without it, ask for observed
+usage rather than inventing it.
 
 The audit runs locally without LLM/network calls or writes. It exports sizes,
 reported usage and tool-call signatures, not prompts or arguments. Paths and
@@ -22,12 +31,14 @@ tool names can still be private; inspect reports before sharing.
 - Bytes/words are not tokens. Observed tokens are not subscription quota or
   dollars, and a long elapsed session is not necessarily active work.
 
-## Weekly economy report
+## [kit] Weekly economy report
 
 `node ~/.claude/scripts/muri-economy-report.py [--days N] [--cutoff ISO] [--save]`
 reads the Claude Code transcripts and estimates
-**tokens-eq** (a proxy for plan weight: input 1, cache write 1.25/2, cache
-read 0.1, output 5; Sonnet 0.6, Haiku 0.2). It calibrates "1% of the weekly
+**tokens-eq** (a proxy for plan weight: input 1, cache write 1.25/2, output
+5; cache read 0.05 on Opus/Sonnet 5.5 and 5.6, 0.025 on Fable 5.1/5.2, 0.1 on
+other models; model factor relative to Opus: Sonnet 0.5, Haiku 0.2, Fable 5.2
+2, other Fable 2.5). It calibrates "1% of the weekly
 quota ≈ X tokens-eq" from your own data, compares the first-turn fixed cost
 before/after a cutoff, and lists the work that ran outside the Claude quota
 (delegations, ai-memory shim calls, vault narratives, backfill). The

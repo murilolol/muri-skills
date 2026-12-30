@@ -195,7 +195,7 @@ test('figcraft.mjs: detectar acha o CLI no PATH e mcp grava Gemini (JSON) e Code
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'figcraft-cli' + (WIN ? '.cmd' : '')), WIN ? '@echo figcraft-cli 0.0.0\r\n' : '#!/bin/sh\necho figcraft-cli 0.0.0\n', { mode: 0o755 });
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH')), PATH: bin };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH')), PATH: bin, HOME: path.join(dir, 'home'), USERPROFILE: path.join(dir, 'home') };
   const fig = (...a) => spawnSync(process.execPath, [FIG, ...a], { cwd: dir, env, encoding: 'utf8' });
   const det = JSON.parse(fig('detectar', '--json').stdout);
   assert.equal(path.dirname(det.cli), bin);

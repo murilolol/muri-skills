@@ -70,9 +70,9 @@ Works in Claude Code, Codex and Antigravity. One line to install. Free and open 
 ```bash
 npx skills add murilolol/muri-skills --skill muri-video
 ```
+<!-- /gerado:muri-video -->
 
 Then ask your agent (Claude Code, Codex, Gemini CLI or Antigravity) to **"set up muri-video"**: it runs `muri doctor` and the FigCraft detector (`scripts/figcraft.mjs detectar`), shows what's missing and asks whether to install FigCraft, which agent gets the MCP (user-wide or project only) and which folder it may use. Every video also asks for the frame rate: 30, 60, 120 or any value you type.
-<!-- /gerado:muri-video -->
 
 <details>
 <summary>How it works, stage by stage</summary>
@@ -115,18 +115,98 @@ Each ✋ is a point where the skill stops and waits for your OK.
 </picture>
 
 <!-- gerado:muri-saver -->
-**What it is for.** A mode that stays on for the whole conversation and changes how the agent works. It searches before reading, never rereads what is already in context, batches independent calls, prefers page text to a screenshot and suggests a new session when the topic changes. With the full kit, mechanical work goes to another quota (Gemini sweeps and summarizes, Codex reviews and implements with your OK) and the handoff between sessions is automatic.
+**What it is for.** A mode that stays on for the whole conversation and changes the agent's working instructions: it searches before reading, does not reread what is already in context unless the file changed, batches independent calls, prefers page text to a screenshot, opens a subagent only when a separate context pays off and suggests a new session when the topic changes. With the full kit, mechanical work can go to another provider's quota (Gemini sweeps and summarizes, Codex reviews and implements with your OK). The automatic handoff between sessions comes from ai-memory, installed separately.
 
 **When to use it.** Long, slow session · agent rereading files · quota running out early · heavy mechanical task. Ask like this: `muri saver`
 
-**What you get.** Direct answers, fewer repeated reads and sessions that end at the right time, so the plan quota lasts the week. No needed test is skipped and no requirement is dropped to save tokens.
+**What you get.** Direct answers, fewer repeated reads and sessions that end at the right time, with less context resent on every turn. No needed test is skipped and no requirement is dropped to save tokens.
 
 ```bash
 npx skills add murilolol/muri-skills --skill muri-saver
 ```
 <!-- /gerado:muri-saver -->
 
-Turn it on with `muri saver`; it stays on until you say `sair do muri-saver` or simply ask to turn it off. This folder holds the skill and its rules; delegation and the automatic handoff come with the **[full kit](https://github.com/murilolol/muri-saver)**, which has the hooks, the context guard, the status line, the Gemini and Codex delegate and the installer.
+Turn it on with `muri saver`; it stays on until you say `sair do muri-saver` or simply ask to turn it off.
+
+**In this folder:** the skill, its references and the two scripts below. **In the [full kit](https://github.com/murilolol/muri-saver):** hooks, context guard, status line, Gemini and Codex delegate, consumption report and installer.
+
+### Scripts
+
+No dependencies. The paths below are for the skill installed for your user in Claude Code:
+
+```bash
+npx skills add murilolol/muri-skills --skill muri-saver -g -a claude-code
+# read-only diagnosis (takes --json and --home DIR)
+node "$HOME/.claude/skills/muri-saver/scripts/checkup.mjs"
+# rehearse an ai-memory upgrade on a copy
+node "$HOME/.claude/skills/muri-saver/scripts/ai-memory-ensaio.mjs" --backup <backup.tar.gz> --bin <new binary>
+```
+
+Without `-g`, the skill goes into the current project. With another agent or a clone of the repository, use the folder where it lives.
+
+- **`checkup.mjs`** checks for a 1h subagent cache, skills synced from claude.ai, `~/AGENTS.md` duplicating `CLAUDE.md`, ai-memory registered over HTTP, a global `autoCompactWindow` that has no effect, hooks pointing to a missing file and the weight of the skill list. It writes nothing and prints no tokens or file contents. Node 18+.
+- **`ai-memory-ensaio.mjs`** extracts a backup into a temporary folder, starts the new binary on another port, waits for the migration and compares pages, sessions, observations and schema. It never opens your real data. Needs Node 22.13+ or the `sqlite3` command; only run on macOS. Step by step, with rollback, in [`references/ai-memory-upgrade.md`](skills/muri-saver/references/ai-memory-upgrade.md).
+
+<details>
+<summary>Sample output (test setup and test data)</summary>
+
+`checkup.mjs`
+
+```text
+muri-saver checkup (read-only, nothing was changed)
+
+[aviso] subagent-cache-ttl: subagentPromptCacheTtl asks for a 1h subagent cache
+  why: A 1h cache write costs 2x the input price, a 5m write 1.25x; subagents default to 5m.
+  fix: Remove "subagentPromptCacheTtl" from settings.json, unless your subagents often sit idle for more than 5 minutes.
+
+[info] synced-skills: 1 skill(s) synced from claude.ai on disk and syncClaudeAiSkills is not false
+  why: Synced skills join the skill list of every terminal session; disableClaudeAiConnectors does not cover them.
+  fix: If you do not use them in the terminal, set "syncClaudeAiSkills": false in your user settings.json (downloaded copies can be moved to a .trash folder).
+
+[ok] agents-md-duplicate: no readable ~/AGENTS.md
+
+[aviso] ai-memory-transport: ai-memory is registered without the session bridge (user scope: 1, project entries: 0)
+  why: Without the bridge no session id is sent, so calls without workspace/project can land in the wrong project.
+  fix: Preview: ai-memory install-mcp --client claude-code --session-aware. Repeat with --apply to write it. Without --server-url <url> it can point a remote server at this machine, and a renamed entry needs --name <name>; add --auth-token if the server asks for one.
+
+[ok] auto-compact-window: no global autoCompactWindow to override
+
+[aviso] hook-scripts: hook(s) pointing to a missing file: Stop -> ~/hooks/notify.mjs
+  why: A hook whose script is gone fails every time its event fires.
+  fix: Restore the file or remove that hook from settings.json.
+
+[info] skill-listing: 3 user/synced skill(s) listed, 153 characters of descriptions (plugin, project and bundled skills not counted)
+  why: Every listed skill adds its name and description to the context.
+  fix: Turn off the ones you do not use: "skillOverrides": { "<name>": "off" } in settings.json.
+```
+
+`ai-memory-ensaio.mjs` (3.6.4 to 3.8.4)
+
+```text
+extracting the backup into /tmp/ai-memory-ensaio-XXXXXX/data
+starting the new binary on 127.0.0.1:49399 (migrations run now)
+pages        3 -> 3
+sessions     0 -> 0
+observations 0 -> 0
+schema       115 -> 129
+quick_check  ok
+PASS: the copy migrated and nothing went missing
+```
+
+</details>
+
+### Settings that weigh the most
+
+| Setting | Why it matters |
+|---|---|
+| `subagentPromptCacheTtl` | a 1h cache write costs more than a 5m one |
+| `autoCompactWindow` | sets how large the context gets, and every turn re-reads it |
+| `syncClaudeAiSkills` | claude.ai skills join the list of every terminal session |
+| `skillOverrides` | each listed skill adds its name and description to the context |
+| `AGENTS.md` copied from `CLAUDE.md` | the same rules load twice |
+| ai-memory over HTTP | a call without a project can land in the wrong one |
+
+How to change and undo each one: [`references/settings.md`](skills/muri-saver/references/settings.md).
 
 <details>
 <summary>Rules, delegation and per-task profiles</summary>
@@ -134,10 +214,11 @@ Turn it on with `muri saver`; it stays on until you say `sair do muri-saver` or 
 **Rules that stay on**
 
 - Answers with no preamble and no recap; no repeating code or output already shown.
-- Search before reading, read the excerpt, never reread a file that is already in context.
+- Search before reading, read the excerpt, do not reread a file that is already in context unless it changed.
 - Independent calls go out together; tool schemas are loaded once.
+- Opens a subagent only when a separate context pays off, with the cheapest model that does the job and a self-contained brief.
 - Never switches models on its own; a mechanical task at high effort becomes a one-sentence suggestion.
-- Task done and an unrelated new request: suggests a new session; with the kit, the handoff is automatic.
+- Task done and an unrelated new request: suggests a new session; with ai-memory installed, the handoff is automatic.
 - Never skips a needed test, drops a requirement or stops early to save tokens.
 
 **Who does what** (with the full kit)
@@ -177,44 +258,45 @@ The full rules, the process and the rejection checklist are in [`SKILL.md`](skil
 ## 04 · Curated stack
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/stack-dark.en.svg?v=2">
-  <img src="assets/readme/stack-light.en.svg?v=2" width="100%" alt="Curated stack, grouped by what it solves: Design & UI (impeccable, frontend-design, prototype, animate, emil-design-eng, design-taste-frontend), Planning (grill-me, graphify), Engineering (tdd, test-driven-development), Automation (find-skills, agent-browser) and Video (video-shotcraft, remotion-best-practices).">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/stack-dark.en.svg?v=3">
+  <img src="assets/readme/stack-light.en.svg?v=3" width="100%" alt="Curated stack, grouped by what it solves: Design & UI (impeccable, frontend-design, prototype, emil-design-eng, design-taste-frontend), Planning (grill-me, graphify, ai-memory), Engineering (tdd, test-driven-development, ponytail), Automation (find-skills, agent-browser) and Video (video-shotcraft, remotion-best-practices).">
 </picture>
 
-Skills by other authors that work alongside mine. None of their code is copied here: each keeps its original license and is installed with the author's own command.
+Skills and tools by other authors that work alongside mine. None of their code is copied here: each keeps its original license and is installed with the author's own command.
 
 <!-- gerado:stack -->
 <details>
-<summary><b>Design & UI</b> · impeccable, frontend-design, prototype, animate, emil-design-eng, design-taste-frontend</summary>
+<summary><b>Design & UI</b> · impeccable, frontend-design, prototype, emil-design-eng, design-taste-frontend</summary>
 
 | Skill | What it is for | Ask like this |
 |---|---|---|
 | [`impeccable`](https://github.com/pbakaus/impeccable)<br><sub>[Paul Bakaus](https://github.com/pbakaus) · Apache-2.0</sub> | A design kit for the agent: critique, audit, polish, typography, color, layout, motion and accessibility for web screens. It points out what looks generic and fixes it.<br><sub>You get: A prioritized diagnosis and the adjusted screen.</sub> | <sub>“critique this screen before I ship it”</sub> |
 | [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design)<br><sub>[Anthropic](https://github.com/anthropics) · Apache-2.0</sub> | Guides aesthetic direction, typography and composition when an interface is new or being reshaped, so it does not come out looking like a template.<br><sub>You get: An interface with a clear, coherent visual direction.</sub> | <sub>“build the landing page for this product”</sub> |
 | [`prototype`](https://github.com/emilkowalski/skills)<br><sub>[Emil Kowalski](https://github.com/emilkowalski) · MIT</sub> | Builds genuinely different versions of a UI piece behind a visual picker, so you flip between them and promote the best one. Runs only when invoked.<br><sub>You get: The variants side by side and the chosen one promoted.</sub> | <sub>“/prototype three versions of the pricing card”</sub> |
-| [`animate`](https://github.com/emilkowalski/skills)<br><sub>[Emil Kowalski](https://github.com/emilkowalski) · MIT</sub> | Builds an animation by making the decisions in the right order: whether to animate, why, which tool, properties, curve, duration, interruption and exit. Writes the implementation.<br><sub>You get: The animation implemented, with curve and duration justified.</sub> | <sub>“animate this modal opening”</sub> |
-| [`emil-design-eng`](https://github.com/emilkowalski/skills)<br><sub>[Emil Kowalski](https://github.com/emilkowalski) · MIT</sub> | Brings Emil Kowalski's philosophy on UI polish, component design and animation decisions: the details that make software feel well made.<br><sub>You get: Fine adjustments to interaction, motion and components.</sub> | <sub>“review the finish on this component”</sub> |
-| [`design-taste-frontend`](https://github.com/Leonxlnx/taste-skill)<br><sub>[Leonxlnx](https://github.com/Leonxlnx) · MIT</sub> | An anti-template skill for landing pages, portfolios and redesigns. It reads the brief, infers the direction, audits before redesigning and runs a strict pre-flight check.<br><sub>You get: A layout with its own direction, checked before delivery.</sub> | <sub>“redesign the home page so it does not look templated”</sub> |
+| [`emil-design-eng`](https://github.com/emilkowalski/skills)<br><sub>[Emil Kowalski](https://github.com/emilkowalski) · MIT</sub> | Builds and polishes motion and UI details: decides whether something should animate, picks the tool, properties, curve, duration and exit, and writes the code. For React Native the author points to animate-expo.<br><sub>You get: The animation or fix, implemented.</sub> | <sub>“animate this modal opening”</sub> |
+| [`design-taste-frontend`](https://github.com/Leonxlnx/taste-skill)<br><sub>[Leon Lin](https://github.com/Leonxlnx) · MIT</sub> | Art direction for sites, landing pages, portfolios and dashboards: starts from the brief, uses its own scripts to pick a layout and checks the result in the browser, on desktop and phone. New layouts need Node 22+.<br><sub>You get: A page with its own direction, checked in the browser.</sub> | <sub>“redesign the home page so it does not look templated”</sub> |
 
 </details>
 
 <details>
-<summary><b>Planning</b> · grill-me, graphify</summary>
+<summary><b>Planning</b> · grill-me, graphify, ai-memory</summary>
 
 | Skill | What it is for | Ask like this |
 |---|---|---|
 | [`grill-me`](https://github.com/mattpocock/skills)<br><sub>[Matt Pocock](https://github.com/mattpocock) · MIT</sub> | The agent interviews you about every decision in a plan until you both reach the same understanding. Useful for a big request that still has loose ends. Runs only when invoked.<br><sub>You get: An unambiguous plan with the decisions written down.</sub> | <sub>“/grill-me on this plan before we start”</sub> |
-| [`graphify`](https://github.com/Graphify-Labs/graphify)<br><sub>[Graphify Labs](https://github.com/Graphify-Labs) · Apache-2.0</sub> | Turns code, docs, PDFs and media into a persistent knowledge graph with query, path and explain commands. The agent asks the graph before reading file after file.<br><sub>You get: The answer with the graph nodes and paths.</sub> | <sub>“how does payment connect to the queue?”</sub> |
+| [`graphify`](https://github.com/Graphify-Labs/graphify)<br><sub>[Graphify Labs](https://github.com/Graphify-Labs) · Apache-2.0</sub> | Turns code, docs, PDFs and media into a persistent knowledge graph with query, path and explain commands. The agent asks the graph before reading file after file. Needs Python 3.11.5 to 3.14 and uv or pipx.<br><sub>You get: The answer with the graph nodes and paths.</sub> | <sub>“how does payment connect to the queue?”</sub> |
+| [`ai-memory`](https://github.com/akitaonrails/ai-memory)<br><sub>[Fabio Akita](https://github.com/akitaonrails) · MIT</sub> | Long-term memory and handoff across coding agents. It is more than a skill: a local server with its own binary, whose setup wires MCP, hooks and skills into your agents. It asks before doing so; with --plan it only shows the plan.<br><sub>You get: The answer, with the record from earlier sessions.</sub> | <sub>“what did we decide about the login last week?”</sub> |
 
 </details>
 
 <details>
-<summary><b>Engineering</b> · tdd, test-driven-development</summary>
+<summary><b>Engineering</b> · tdd, test-driven-development, ponytail</summary>
 
 | Skill | What it is for | Ask like this |
 |---|---|---|
-| [`tdd`](https://github.com/mattpocock/skills)<br><sub>[Matt Pocock](https://github.com/mattpocock) · MIT</sub> | Drives features and bug fixes through red-green-refactor in vertical slices. Tests check behavior through the public interface, not implementation details.<br><sub>You get: Code covered by tests that survive refactoring.</sub> | <sub>“fix this bug starting from a test”</sub> |
+| [`tdd`](https://github.com/mattpocock/skills)<br><sub>[Matt Pocock](https://github.com/mattpocock) · MIT</sub> | Drives features and fixes through the red → green cycle, one slice at a time, at test seams agreed with you. Tests check behavior through the public interface; refactoring is left for review.<br><sub>You get: Code covered by tests that survive refactoring.</sub> | <sub>“fix this bug starting from a test”</sub> |
 | [`test-driven-development`](https://github.com/obra/superpowers)<br><sub>[Jesse Vincent](https://github.com/obra) · MIT</sub> | Part of Superpowers. It enforces one rule: no production code without a test that failed first. Write the test, watch it fail for the right reason, then write the minimum to pass.<br><sub>You get: Every change paired with the test that justifies it.</sub> | <sub>“implement the date filter”</sub> |
+| [`ponytail`](https://github.com/DietrichGebert/ponytail)<br><sub>[DietrichGebert](https://github.com/DietrichGebert) · MIT</sub> | Makes the agent ship the smallest change that fully solves the task, with lite, full and ultra levels and a review command. Codex commands are in the author's README.<br><sub>You get: A smaller diff, with what was left out said in one line.</sub> | <sub>“/ponytail-review this diff”</sub> |
 
 </details>
 
@@ -248,7 +330,7 @@ Skills by other authors that work alongside mine. None of their code is copied h
 npx impeccable install
 
 # grill-me (Matt Pocock, MIT)
-npx skills@latest add mattpocock/skills --skill grill-me
+npx skills@latest add mattpocock/skills --skill grill-me --skill grilling
 
 # tdd (Matt Pocock, MIT)
 npx skills@latest add mattpocock/skills --skill tdd
@@ -257,6 +339,8 @@ npx skills@latest add mattpocock/skills --skill tdd
 npx skills add vercel-labs/skills --skill find-skills
 
 # agent-browser (Vercel Labs, Apache-2.0)
+npm i -g agent-browser
+agent-browser install
 npx skills add vercel-labs/agent-browser
 
 # frontend-design (Anthropic, Apache-2.0), inside Claude Code
@@ -265,9 +349,6 @@ npx skills add vercel-labs/agent-browser
 
 # prototype (Emil Kowalski, MIT)
 npx skills@latest add emilkowalski/skills --skill prototype
-
-# animate (Emil Kowalski, MIT)
-npx skills@latest add emilkowalski/skills --skill animate
 
 # video-shotcraft (Wei Yihao (Vincent Wei), Apache-2.0)
 npx skills add Vincentwei1021/video-shotcraft
@@ -279,13 +360,23 @@ npx skills@latest add emilkowalski/skills --skill emil-design-eng
 /plugin install superpowers@claude-plugins-official
 
 # graphify (Graphify Labs, Apache-2.0)
-uv tool install graphifyy && graphify install
+uv tool install graphifyy
+graphify install
 
-# design-taste-frontend (Leonxlnx, MIT)
+# design-taste-frontend (Leon Lin, MIT)
 npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"
 
 # remotion-best-practices (Remotion, no license file)
-npx skills add remotion-dev/skills
+npx skills add remotion-dev/skills --skill remotion-best-practices
+
+# ai-memory (Fabio Akita, MIT)
+curl -fsSL https://github.com/akitaonrails/ai-memory/releases/latest/download/install.sh | sh
+# Windows (PowerShell): irm https://github.com/akitaonrails/ai-memory/releases/latest/download/install.ps1 | iex
+ai-memory setup
+
+# ponytail (DietrichGebert, MIT), inside Claude Code
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
 ```
 
 </details>
@@ -304,11 +395,12 @@ npx skills add murilolol/muri-skills --skill muri-video   # just one
 
 ```bash
 git clone https://github.com/murilolol/muri-skills.git
+mkdir -p ~/.claude/skills ~/.agents/skills
 cp -R muri-skills/skills/muri-video ~/.claude/skills/   # Claude Code
 cp -R muri-skills/skills/muri-video ~/.agents/skills/   # Codex, Antigravity and others
 ```
 
-To use the muri-video CLI as `muri`: `ln -s "$PWD/muri-skills/skills/muri-video/cli/muri.mjs" ~/.local/bin/muri`. Videos live in `~/videos/muri-video`; change it with `MURI_ORCA_RAIZ`.
+To use the muri-video CLI as `muri`, with `~/.local/bin` on your `PATH`: `mkdir -p ~/.local/bin && ln -s "$PWD/muri-skills/skills/muri-video/cli/muri.mjs" ~/.local/bin/muri`. Videos live in `~/videos/muri-video`; change it with `MURI_ORCA_RAIZ`.
 
 ## License and credits
 

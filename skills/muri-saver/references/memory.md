@@ -8,16 +8,23 @@ its daemon, managed skills, hooks or routing. Follow the current tool contract.
 
 - A session-aware client forwards the real lifecycle session ID on MCP calls.
   For its current repository, omit workspace/project as the tool documents.
+- In Claude Code, an ai-memory server registered as `"type": "http"` is not
+  session-aware: see [settings](settings.md) for the stdio bridge.
 - Static clients must pass `workspace` and `project` together. Read explicit
   names from the nearest `.ai-memory.toml` when it declares both, otherwise
   use confirmed server/operator configuration. Installed hooks alone do not
   establish session-awareness. Never rely on the server's last active project.
 - Start with one targeted query. A configured historical fallback needs both
-  exact names and topical terms; `muri` is one user's history, not a default.
+  exact names and topical terms.
   Without a known fallback, discover via `global=true` only when a cross-project
   lookup fits the request; omit workspace, project and scopes on that call.
 - Snippets are not complete pages. Read the full relevant maintained decision
   before relying on it. Avoid repeated searches for already-retrieved facts.
+
+## Upgrading the server
+
+Follow [ai-memory-upgrade.md](ai-memory-upgrade.md): rehearse with
+`scripts/ai-memory-ensaio.mjs` before touching the real server or its data.
 
 ## Persistence and handoff
 

@@ -76,6 +76,6 @@ metaphor · the look of the reference or of another client.
 ## Pairs with
 
 This skill sets direction. For execution, use the stack in this repository: `impeccable` (Paul Bakaus) for critique
-and polish, `emil-design-eng` and `animate` (Emil Kowalski) for motion detail, `frontend-design` (Anthropic) and
-`design-taste-frontend` (Leonxlnx) for front-end implementation. Where a rule here overlaps with theirs, theirs is
+and polish, `emil-design-eng` (Emil Kowalski) for motion detail, `frontend-design` (Anthropic) and
+`design-taste-frontend` (Leon Lin) for front-end implementation. Where a rule here overlaps with theirs, theirs is
 the detailed version; this file is how I apply it.

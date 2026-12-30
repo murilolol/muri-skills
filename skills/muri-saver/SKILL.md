@@ -3,19 +3,22 @@ name: muri-saver
 description: Aggressive saving mode for tokens, cost and plan limits (5h/weekly) in coding-agent work. Activate on "muri saver", "muri-saver", "/muri-saver" or an explicit request to save tokens/cost/context/limits; stays active until the user turns it off.
 ---
 
-# muri-saver (3.1)
+# muri-saver (3.5)
 
 Sticky mode: valid for the whole conversation after activation. Don't reload
 this skill on repeated mentions. It ends only on "sair do muri-saver",
 "desativar muri-saver" or an explicit request to turn it off. Keep the user's
-language. The global instructions (CLAUDE.md/AGENTS.md/GEMINI.md) already
-cover memory-first, automatic session capture, context vs. quota and logs —
-apply them, don't repeat them.
+language. If the global instructions (CLAUDE.md/AGENTS.md/GEMINI.md) already
+cover a rule below, apply it once; don't restate it.
 
-The real cost drivers: **marathon sessions**, **rereading the same file**,
+This skill works on its own. **[kit]** marks what only exists with the full
+[muri-saver kit](https://github.com/murilolol/muri-saver) installed (hooks,
+status line, delegator, reports). Without it, skip those lines.
+
+The usual cost drivers: **marathon sessions**, **rereading the same file**,
 **high effort for everything**, **screenshots instead of page text** and
-**reloading tool schemas**. An expensive model is a small part of the problem. On activation, classify the task (profiles below) and
-apply them together with the universal rules.
+**reloading tool schemas**. On activation, classify the task (profiles below)
+and apply them together with the universal rules.
 
 ## Universal rules
 
@@ -23,22 +26,27 @@ apply them together with the universal rules.
   code or output already shown. Don't offer options nobody asked for.
 - **Reading**: search before reading; read excerpts. **Never reread** a file
   you already read unless you edited it or there's concrete sign of external
-  change. Query ai-memory before a large reread or asking the user to repeat
-  context — only when the alternative is expensive. Surgical edits.
+  change. Query memory (if there is one) before a large reread or asking the
+  user to repeat context. Surgical edits.
 - **Tool calls**: batch independent calls. Load deferred tool schemas once,
-  all together. Use a subagent only for large parallelizable work; mechanical
-  work goes to `muri-delegate.mjs` (below).
-- **Model/effort**: never switch on your own. Mechanical task at high effort
-  → say so in one sentence and suggest the cheaper option the host offers.
+  all together.
+- **Effort before model**: never switch on your own; suggest it in one
+  sentence. On Fable 5.1+, Opus/Sonnet 5.5+ and Haiku 5.5, `/effort`
+  mid-session keeps the prompt cache (subscription or API key; see Claude
+  Code's prompt-caching doc), while `/model` always drops it. On older models
+  both drop it, so pick at the start. Sonnet 5.6: start at `medium`.
 - **Session (the biggest lever)**: task done + unrelated next request →
-  suggest a fresh session (the automatic handoff keeps continuity). At a
-  natural cut-off point, close even if "it could continue". Large context:
-  a pointed question → memory query; otherwise close with a handoff.
-  Large contexts and cold-cache resumes dominate cost. Hence
-  `autoCompactWindow: 250000`, the
-  `guarda-contexto.py` hook (holds the first prompt after 55 min idle with
-  >80k context; nudges a fresh session at 120k/160k/200k) and the token-colored
-  status line. Off switch: `MURI_GUARDA=0`.
+  suggest a fresh session. Every turn re-reads the whole context, and
+  resuming after the cache expired writes it again. At a natural cut-off
+  point, close even if "it could continue". Large context: a pointed question
+  → memory query; otherwise close with a handoff.
+- **Auto-compact**: the recommended window is `auto` (400k on current 1M
+  models). Details in [settings](references/settings.md).
+- **[kit] Context guard** (`guarda-contexto.py`): above 40% of the compaction
+  point, it holds the first prompt once after 55 min idle (1h cache TTL) or only
+  warns after 5 min idle (5m TTL); it suggests a fresh session at 70% and
+  90% of that point and warns at 70% and 90% of the weekly quota. When
+  `[guarda-contexto]` shows up, offer the handoff. Off: `MURI_GUARDA=0`.
 - **Never** skip a needed test, drop a requirement or stop early to save tokens.
 
 ## Task profiles
@@ -49,48 +57,34 @@ apply them together with the universal rules.
   already read is in context.
 - **Browser/QA**: screenshots only for visual questions, never for "did it
   load/click?"; batch browser actions; long visual QA → fresh session
-  (images never leave the context).
-- **Docs**: edit the right section without rereading the whole doc; long
-  mechanical drafts → `gemini` delegate.
+  (images stay in the context until compaction).
+- **Docs**: edit the right section without rereading the whole doc.
 - **Git**: `status`/`diff` once; short `log`.
 - **Debug**: reproduce once and analyze before rerunning; surgical logging.
 - **Scaffold**: plan the tree and generate at once. **Refactor**: grep all
   usages once, edit in batch.
 
-## Multi-agent orchestration (you orchestrate → Codex / Gemini)
+## Subagents and delegation
 
-You plan, decide, review and talk to the user. Mechanical or heavy work goes
-to another quota:
+- **Delegate only when a separate context pays off**: a wide search, a long
+  log, independent fronts. One or two tool calls stay in the main thread.
+- **Cheapest model that does the job**: in Claude Code, research, sweeps and
+  QA → Sonnet at `medium`; Opus only for synthesis, decisions and risk
+  (security, money, data). Elsewhere, the host's mid tier and top tier. Set the model explicitly; effort too where the host allows it.
+- **Self-contained brief**: the subagent doesn't see this conversation. Give
+  `Goal:` · `Done when:` · `May touch:` · `Do not touch:` · `Check:`.
+- The main thread runs the check **once** at the end. No verifier per front.
+- **[kit] Another provider's quota**: `muri-delegate.mjs <gemini|codex>` for
+  sweeps, summaries, a second opinion or well-specified implementation.
+  Writing (`codex --write`) needs the user's OK first.
 
-`node ~/.claude/scripts/muri-delegate.mjs <gemini|codex> [--write] [--cd DIR] [--effort low|medium|high] [--file F] "<brief>"`
-
-It returns ≤60 lines (full answer in a file), ~25-45 s per call.
-
-| Task | Who | Mode |
-|---|---|---|
-| Wide sweep, "how does X work", log summary (`--file`), research, doc draft | `gemini` (`--effort low` for summaries) | automatic |
-| Code review / second opinion | `codex` (read-only, real sandbox) | automatic |
-| Well-specified implementation, boilerplate, mass refactor, tests | `codex --write` | announce "→ Codex will do X" and **wait for the OK** |
-| Architecture, ambiguous decisions, final diff review, browser UI, conversation | you | — |
-
-Brief template (the delegate never sees this conversation): `Goal:` · `Done when:` ·
-`May touch:` (paths) · `Do not touch:` · `Check:` (command). The delegate ends with
-`STATUS: DONE|DONE_WITH_CONCERNS|BLOCKED|NEEDS_CONTEXT`, shown in the header: on DONE read only the
-summary; on BLOCKED/NEEDS_CONTEXT resend with what was missing. Codex delegates start without MCP
-servers; pass `--mcp` only when the brief needs one.
-
-Playbooks: unfamiliar code → `gemini --effort low` maps it (path:line), then `codex --write` builds
-(scout-then-build). Mechanical change → `codex --write` plus the `Check:`; on failure, one retry with
-the error in the brief (cascade). Ask `codex` for a read-only review only when the diff is over ~80
-lines or touches security or money (review gate).
-
-Details, exit codes and what never to delegate:
+How to split, delegate options and exit codes:
 [references/delegation.md](references/delegation.md).
 
 ## Skills under trigger
 
-Invoke only when the trigger really matches (they're installed separately;
-see the repo's docs/skills-companion.md).
+Invoke only when the trigger really matches and the skill is installed (they
+are installed separately).
 
 | Situation | Skill |
 |---|---|
@@ -100,17 +94,21 @@ see the repo's docs/skills-companion.md).
 | Formalize requirements for a big change | `openspec` |
 | Architecture / "how does this code connect" | `graphify` |
 | "muri saver" **alone**, no task | `grill-me` aimed at this skill + global instructions |
-| Natural pause in a long project | **offer** `grill-me` (or `grill-with-docs` for an ADR) — never interrupt work |
+| Natural pause in a long project | **offer** `grill-me` (or `grill-with-docs` for an ADR); never interrupt work |
 
 ## References (load only when needed)
 
+- [Settings](references/settings.md): Claude Code, Codex and ai-memory keys
+  that change what every session costs: why, how and how to undo.
 - [Memory](references/memory.md): scope resolution, a retrieval miss, durable
   writes or session handoff.
-- [Agents](references/agents.md): host-specific tools, hooks, models, the
-  vault narrative and the background jobs.
-- [Delegation](references/delegation.md): `muri-delegate.mjs` in depth.
-- [Audit](references/audit.md): measured consumption, savings comparison and
-  the weekly economy report.
+- [ai-memory upgrade](references/ai-memory-upgrade.md): upgrading the server;
+  rehearse first with `scripts/ai-memory-ensaio.mjs`.
+- [Agents](references/agents.md): host differences and **[kit]** background
+  jobs and setup.
+- [Delegation](references/delegation.md): subagents and `muri-delegate.mjs`.
+- [Audit](references/audit.md): diagnosis, measured consumption and savings
+  comparison.
 
 If a reference is missing, use the available tool documentation; don't
 invent capabilities or block ordinary work. Obsidian is optional; respect a
@@ -118,7 +116,11 @@ configured vault and never assume its location.
 
 ## Periodic review
 
-Suggest a usage review every few weeks or when consumption changes for no
-obvious reason (`~/.claude/scripts/muri-economy-report.py`, the host's usage view). A new actionable
-finding becomes a one-line rule in the right place: always-on → global
-instructions; used on most activations → this file; rare detail → a reference.
+Suggest a review every few weeks or when consumption changes for no obvious
+reason. Start with `node <this skill's folder>/scripts/checkup.mjs`
+(read-only diagnosis; `--home DIR`, `--json`), then the host's usage view and,
+**[kit]**, `muri-economy-report.py`. Skills listed but never used weigh on
+every session: suggest `skillOverrides` or the `/skills` menu. Propose setting
+changes; apply them only when the user asks. A new actionable finding becomes
+a one-line rule in the right place: always-on → global instructions; used on
+most activations → this file; rare detail → a reference.

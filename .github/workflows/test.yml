@@ -21,7 +21,8 @@ jobs:
       - name: Scripts carregam (sintaxe e imports)
         shell: bash
         run: |
-          for f in skills/muri-video/cli/*.mjs skills/muri-video/scripts/*.mjs skills/muri-video/ferramentas/*.mjs; do node --check "$f"; done
+          for f in skills/muri-video/cli/*.mjs skills/muri-video/scripts/*.mjs skills/muri-video/ferramentas/*.mjs skills/muri-saver/scripts/*.mjs tools/*.mjs; do node --check "$f"; done
           python -m py_compile skills/muri-video/ferramentas/*.py
           node skills/muri-video/scripts/hyperframes-ativar.mjs 2>&1 | grep -q 'uso:'
           node skills/muri-video/cli/muri.mjs doctor || true
+          node skills/muri-saver/scripts/checkup.mjs --help

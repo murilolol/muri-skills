@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "node tools/build-assets.mjs",
-    "test": "node --test skills/muri-video/cli/muri.test.mjs"
+    "test": "node --test skills/muri-video/cli/muri.test.mjs skills/muri-saver/scripts/checkup.test.mjs skills/muri-saver/scripts/ai-memory-ensaio.test.mjs"
   },
   "engines": {
     "node": ">=22"
